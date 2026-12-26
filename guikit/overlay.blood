@@ -1,0 +1,44 @@
+namespace guikit
+
+/// Styles for floating overlays: (overlay stack, transparent backdrop).
+/// Create once per draw and pass to floating_panel.
+pub fn overlay_styles<Msg>(mut v: ui.View<Msg>) -> (ui.StyleId, ui.StyleId) {
+    let overlay = v.style(ui.Style { overlay: true, blocks_input: true })
+    let backdrop = v.style(ui.Style { bg: .Some(ui.Color.clear()), pad: ui.Insets.zero() })
+    (overlay, backdrop)
+}
+
+/// A floating panel positioned at window coords (x, y) (origin top-left),
+/// clamped by the caller (see clamp_to_window). Must be called inside a
+/// v.stack that also contains the main content — inside a column the
+/// overlay stack is allocated flow space at the bottom instead of
+/// floating. Backdrop click and Escape both send `close`.
+pub fn floating_panel<Msg: std.Clone>(
+    mut v: ui.View<Msg>,
+    overlay_key: str,
+    panel_key: str,
+    x: f32,
+    y: f32,
+    panel_w: f32,
+    styles: (ui.StyleId, ui.StyleId),
+    panel_style: ui.StyleId,
+    move close: Msg,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let (overlay_st, backdrop_st) = styles
+    v.stack(overlay_key, ui.Box { style: overlay_st, w: .Fill, h: .Fill }) { mut v =>
+        v.key(ui.KeyIn.Escape, ui.Mods {}, close.clone())
+        v.rect("backdrop", ui.Box { style: backdrop_st, w: .Fill, h: .Fill })
+        v.on_click(move close)
+        v.decorative()
+        v.col("frame", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.spacer("top", .Fill, .Fixed(y))
+            v.row("mid", ui.Box { w: .Fill }) { mut v =>
+                v.spacer("left", .Fixed(x), .Fill)
+                v.col(panel_key, ui.Box { w: .Fixed(panel_w), gap: 4.0, style: panel_style }) { mut v =>
+                    body(mut v)
+                }
+            }
+        }
+    }
+}

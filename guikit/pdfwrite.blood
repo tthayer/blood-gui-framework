@@ -1,0 +1,166 @@
+namespace guikit
+
+// Minimal PDF 1.4 writer for text lines. Helvetica only; text is
+// reduced to printable ASCII (other characters become '?'), which keeps
+// the file valid without font embedding. Output is verified in tests by
+// parsing it back with the `pdf` package.
+
+pub struct PdfLine {
+    pub text: str = ""
+    pub bold: bool = false
+    pub size: u64 = 11
+}
+
+pub fn wrap_text(text: str, cont_indent: str, width: u64) -> Vec<str> {
+    let lines: Vec<str> = Vec.new()
+    loop (i: u64 = 0, cur: str = "", n: u64 = 0) {
+        if i >= text.len() {
+            lines.push(move cur)
+            break
+        }
+        let d = std.text.decode_char(text, i)
+        if n >= width {
+            lines.push(move cur)
+            cur = cont_indent.clone()
+            n = cont_indent.len()
+        }
+        cur.push_char(d.c)
+        n += 1
+        continue(i + d.len, cur, n)
+    }
+    lines
+}
+
+
+fn paginate(move lines: Vec<PdfLine>) -> Vec<Vec<PdfLine>> {
+    let pages: Vec<Vec<PdfLine>> = Vec.new()
+    let page: Vec<PdfLine> = Vec.new()
+    let y: i64 = 742
+    for line in move lines {
+        let h = line.size.to_i64() + 5
+        if y - h < 56 && page.len() > 0 {
+            pages.push(page.clone())
+            page.clear()
+            y = 742
+        }
+        y -= h
+        page.push(move line)
+    }
+    pages.push(page)
+    pages
+}
+
+fn sanitize_pdf_text(s: str) -> str {
+    let out: str = ""
+    for c in s.chars() {
+        if c == 9 {
+            out.push(" ")
+        } else if c >= 32 && c <= 126 {
+            out.push_char(c)
+        } else {
+            out.push("?")
+        }
+    }
+    out
+}
+
+fn push_pdf_escaped(mut out: std.bytes.Bytes, s: str) {
+    let clean = sanitize_pdf_text(s)
+    for i in 0..clean.len() {
+        let b = clean.byte(i)
+        if b == 92 || b == 40 || b == 41 { out.push_byte(92) }
+        out.push_byte(b)
+    }
+}
+
+fn page_content(page: Vec<PdfLine>) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    let y: i64 = 742
+    for line in page {
+        if line.text.len() > 0 {
+            let font = if line.bold { "/F2" } else { "/F1" }
+            out.push_str("BT ")
+            out.push_str(font)
+            out.push_str(" ")
+            out.push_u64(line.size)
+            out.push_str(" Tf 1 0 0 1 54 ")
+            out.push_i64(y)
+            out.push_str(" Tm (")
+            push_pdf_escaped(mut out, line.text)
+            out.push_str(") Tj ET\n")
+        }
+        y -= line.size.to_i64() + 5
+    }
+    out
+}
+
+fn push_padded10(mut out: std.bytes.Bytes, v: u64) {
+    let divs: [u64; 10] = [1000000000, 100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1]
+    let rem: u64 = v
+    for d in divs {
+        let digit = rem / d
+        rem -= digit * d
+        out.push_byte((48 + digit).to_u8())
+    }
+}
+
+fn obj_begin(mut out: std.bytes.Bytes, mut offsets: Vec<u64>, id: u64) {
+    offsets.push(out.len())
+    out.push_u64(id)
+    out.push_str(" 0 obj\n")
+}
+
+/// Renders text lines as a minimal, valid PDF (Letter pages, paginated).
+pub fn render_pdf_lines(move lines: Vec<PdfLine>) -> Vec<u8> {
+    let pages = paginate(move lines)
+    let npages = pages.len()
+    let out = std.bytes.Bytes.new()
+    let offsets: Vec<u64> = Vec.new()
+    offsets.push(0)
+    out.push_str("%PDF-1.4\n")
+    out.push_bytes([37, 226, 227, 207, 211, 10])
+    obj_begin(mut out, mut offsets, 1)
+    out.push_str("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    obj_begin(mut out, mut offsets, 2)
+    out.push_str("<< /Type /Pages /Count ")
+    out.push_u64(npages)
+    out.push_str(" /Kids [")
+    for i in 0..npages {
+        out.push_str(" ")
+        out.push_u64(5 + i * 2)
+        out.push_str(" 0 R")
+    }
+    out.push_str(" ] /MediaBox [0 0 612 792] >>\nendobj\n")
+    obj_begin(mut out, mut offsets, 3)
+    out.push_str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n")
+    obj_begin(mut out, mut offsets, 4)
+    out.push_str("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n")
+    for p in 0..npages {
+        let content = page_content(pages[p].clone())
+        obj_begin(mut out, mut offsets, 5 + p * 2)
+        out.push_str("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ")
+        out.push_u64(6 + p * 2)
+        out.push_str(" 0 R >>\nendobj\n")
+        obj_begin(mut out, mut offsets, 6 + p * 2)
+        out.push_str("<< /Length ")
+        out.push_u64(content.len())
+        out.push_str(" >>\nstream\n")
+        out.push_bytes(content.view_of())
+        out.push_str("endstream\nendobj\n")
+    }
+    let xref_pos = out.len()
+    let total = offsets.len()
+    out.push_str("xref\n0 ")
+    out.push_u64(total)
+    out.push_str("\n0000000000 65535 f \n")
+    for i in 1..total {
+        push_padded10(mut out, offsets[i])
+        out.push_str(" 00000 n \n")
+    }
+    out.push_str("trailer\n<< /Size ")
+    out.push_u64(total)
+    out.push_str(" /Root 1 0 R >>\nstartxref\n")
+    out.push_u64(xref_pos)
+    out.push_str("\n%%EOF\n")
+    out.into_vec()
+}

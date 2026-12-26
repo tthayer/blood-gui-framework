@@ -1,0 +1,47 @@
+namespace guikit
+
+/// A complete light/dark palette: the ui.Theme for custom styles, the
+/// ui.tokens.Theme for kit controls, and semantic colors that stay
+/// legible in both modes. Accent is system blue in both (the stock kit
+/// Primary accent is red in both modes — avoid .Primary if that matters
+/// to you, or override button styles as the example app does).
+pub struct Palette {
+    pub theme: ui.Theme
+    pub tokens: ui.tokens.Theme
+    pub overdue: ui.Color
+    pub flag: ui.Color
+}
+
+pub fn palette(dark: bool) -> Palette {
+    if dark {
+        Palette {
+            theme: ui.Theme {
+                bg: ui.Color.from_rgb(0x1c1c1eu32, 1.0)
+                surface: ui.Color.from_rgb(0x2c2c2eu32, 1.0)
+                border: ui.Color.from_rgb(0x3d3d40u32, 1.0)
+                text: ui.Color.from_rgb(0xf5f5f7u32, 1.0)
+                muted: ui.Color.from_rgb(0xb0b0bau32, 1.0)
+                subtle: ui.Color.from_rgb(0x9898a2u32, 1.0)
+                accent: ui.Color.from_rgb(0x0a84ffu32, 1.0)
+            }
+            tokens: .Dark
+            overdue: ui.Color.srgb(255u8, 110u8, 110u8, 1.0)
+            flag: ui.Color.srgb(255u8, 150u8, 20u8, 1.0)
+        }
+    } else {
+        Palette {
+            theme: ui.Theme {
+                bg: ui.Color.from_rgb(0xffffffu32, 1.0)
+                surface: ui.Color.from_rgb(0xf5f5f7u32, 1.0)
+                border: ui.Color.from_rgb(0xd9d9e0u32, 1.0)
+                text: ui.Color.from_rgb(0x111114u32, 1.0)
+                muted: ui.Color.from_rgb(0x4b4b52u32, 1.0)
+                subtle: ui.Color.from_rgb(0x6f6f78u32, 1.0)
+                accent: ui.Color.from_rgb(0x0066ccu32, 1.0)
+            }
+            tokens: .Light
+            overdue: ui.Color.srgb(198u8, 28u8, 28u8, 1.0)
+            flag: ui.Color.srgb(190u8, 96u8, 0u8, 1.0)
+        }
+    }
+}

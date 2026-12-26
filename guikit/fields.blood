@@ -1,0 +1,148 @@
+namespace guikit
+
+/// Shapes a clone of `f` so its line stops carry measured glyph widths.
+/// Caller-owned TextFields are never shaped by the ui.app runner, so
+/// without this the engine positions selection/caret highlights with a
+/// uniform per-character fallback while glyphs render at true widths
+/// (highlights visibly shifted). Scroll stays 0 (the engine applies its
+/// own scroll when painting). Very long values are left unshaped (the
+/// engine bounds glyph work at 512).
+pub fn shaped_field<Msg>(mut v: ui.View<Msg>, f: ui.TextField) -> ui.TextField {
+    let out = f.clone()
+    if out.value.len > 512 { return out }
+    let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
+    let value = out.value.clone()
+    let bytes: Vec<u64> = Vec.new()
+    let xs: Vec<f32> = Vec.new()
+    bytes.push(0)
+    xs.push(0.0)
+    loop (at: u64 = 0) {
+        if at >= value.len { break }
+        at = value.next_grapheme(at)
+        bytes.push(at)
+        xs.push(v.measure_text(value[0..at], font))
+        continue(at)
+    }
+    let w = xs[xs.len() - 1]
+    out.line.bytes = bytes
+    out.line.x = xs
+    out.line.width = w
+    out.line.dirty = false
+    out.line.ordered = true
+    out.line.scroll = 0.0
+    out
+}
+
+/// One word/space/symbol run with its measured x-range in the field font.
+@derive(Copy)
+pub struct ClickRun {
+    pub lo: u64 = 0
+    pub hi: u64 = 0
+    pub x0: f32 = 0.0
+    pub x1: f32 = 0.0
+}
+
+pub fn click_runs<Msg>(mut v: ui.View<Msg>, value: str) -> Vec<ClickRun> {
+    let runs: Vec<ClickRun> = Vec.new()
+    let b: [u8] = value
+    let font = ui.Font.sized(13.0, ui.FACE_REGULAR)
+    loop (at: u64 = 0) {
+        if at >= value.len { break }
+        let (lo, hi) = ui.edit_run(b, 0, value.len, at)
+        let x0 = v.measure_text(value[0..lo], font)
+        let x1 = v.measure_text(value[0..hi], font)
+        runs.push(ClickRun { lo, hi, x0, x1 })
+        continue(hi)
+    }
+    runs
+}
+
+pub fn run_at(runs: [ClickRun], x: f32) -> u64 {
+    if runs.len() == 0 { return 0 }
+    if x <= 0.0 { return runs[0].lo }
+    for r in runs {
+        if x >= r.x0 && x < r.x1 { return r.lo }
+    }
+    runs[runs.len() - 1].lo
+}
+
+/// Double-click word / triple-click paragraph selection for a text field.
+/// The engine's press path only places a caret (its word/line click logic
+/// in TextField.press is not wired into the desktop runner) and on_click/
+/// on_drag are no-ops on text-field buttons, so this goes through
+/// on_input's click-counted Down events. Clicks 1 and 4+ pass through so
+/// normal caret placement and drags are untouched. Attach immediately
+/// after the kit.field/text_field call. Skipped when the text is wider
+/// than `max_w` (the engine slides long text, invalidating measured x).
+/// `on_word` receives the byte offset of the clicked run; `on_all`
+/// receives 0.
+pub fn field_clicks<Msg>(
+    mut v: ui.View<Msg>,
+    value: str,
+    max_w: f32,
+    on_word: |u64| -> Msg,
+    on_all: |u64| -> Msg,
+) {
+    let runs = click_runs(mut v, value)
+    let total = if runs.len() > 0 { runs[runs.len() - 1].x1 } else { 0.0 }
+    v.on_input({ move ev =>
+        let x = ev.x
+        let clicks = match ev.kind {
+            ui.InputKind.Down { clicks: c, .. } => c,
+            _ => 0u32,
+        }
+        if clicks == 2 && total <= max_w {
+            .Send(on_word(run_at(runs, x - 10.0)))
+        } else if clicks == 3 && total <= max_w {
+            .Send(on_all(0))
+        } else {
+            .Pass
+        }
+    })
+}
+
+/// Per-field repeated-click tracking for the click cycle.
+pub struct Clicks {
+    pub ns: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    pub at: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    pub n: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+/// Click-cycle adjustment for FieldChanges that DO reach the app
+/// (keyboard-driven selects): a repeated plain press on the same spot
+/// within 450ms selects that word (Ui.edit_run), a third selects the
+/// whole field. Non-Select changes, drags and shift-selections pass
+/// through untouched. Apply before TextField.apply_change.
+pub fn Clicks.adjust(mut c: Clicks, slot: u64, value: str, move change: ui.FieldChange) -> ui.FieldChange {
+    if !(change.operation is .Select) { return move change }
+    let sel = change.selection
+    if sel.anchor != sel.caret { return move change }
+    let at = sel.caret
+    let now = change.time_ns
+    let repeated = c.n[slot] > 0 && now > c.ns[slot]
+        && now - c.ns[slot] <= 450_000_000 && at == c.at[slot]
+    let n = if repeated { c.n[slot] % 3 + 1 } else { 1 }
+    c.ns[slot] = now
+    c.at[slot] = at
+    c.n[slot] = n
+    if n == 2 {
+        let b: [u8] = value
+        let (lo, hi) = ui.edit_run(b, 0, value.len, at)
+        change.selection = ui.FieldSelection { anchor: lo, caret: hi }
+    }
+    if n == 3 {
+        change.selection = ui.FieldSelection { anchor: 0, caret: value.len }
+    }
+    move change
+}
+
+/// Truncates to at most `max_chars` characters, ending with an ellipsis
+/// when truncated.
+pub fn truncate_str(s: str, max_chars: u64) -> str {
+    loop (i: u64 = 0, n: u64 = 0) {
+        if i >= s.len { break s.clone() }
+        if n >= max_chars { break "${s[0..i]}…" }
+        let d = std.text.decode_char(s, i)
+        continue(i + d.len, n + 1)
+    }
+}

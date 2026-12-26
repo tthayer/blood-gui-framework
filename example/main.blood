@@ -1,0 +1,170 @@
+namespace guiexample
+
+// Worked example for guikit: system-following theme, shaped text field
+// with double-click word/paragraph selection, a floating panel anchored
+// at the click point, PDF export, and native-menu print. See ../README.md.
+
+pub struct State {
+    pub dark: bool = true
+    pub name: ui.TextField = ui.TextField {}
+    pub clicks: guikit.Clicks = guikit.Clicks {}
+    pub panel_open: bool = false
+    pub panel_x: f32 = 0.0
+    pub panel_y: f32 = 0.0
+    pub status: str = ""
+}
+
+pub enum Msg {
+    EditName(ui.FieldChange),
+    WordPick(u64),
+    AllPick,
+    PanelAt { x: f32, y: f32 },
+    PanelPick,
+    PanelClose,
+    ExportPdf,
+    PrintLines,
+    QuitApp,
+}
+
+fn initial_state() -> State needs { guikit.NativeSys } {
+    State {
+        dark: guikit.NativeSys.system_dark() == 1
+        name: ui.TextField { value: "Double-click a word here" }
+    }
+}
+
+pub fn handle_msg(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, std.sys.Env, std.sys.Process, guikit.NativeSys } {
+    s.dark = guikit.NativeSys.system_dark() == 1
+    let _ = guikit.NativeSys.install_menu()
+    match move msg {
+        .QuitApp => { cmds.quit() }
+        .EditName(c) => {
+            let v = s.name.value.clone()
+            let _ = s.name.apply_change(s.clicks.adjust(0, v, move c))
+        }
+        .WordPick(at) => {
+            let value = s.name.value.clone()
+            let clamped = if at > value.len { value.len } else { at }
+            let b: [u8] = value
+            let (lo, hi) = ui.edit_run(b, 0, value.len, clamped)
+            let change = ui.FieldChange { operation: .Select, selection: ui.FieldSelection { anchor: lo, caret: hi } }
+            let _ = s.name.apply_change(change)
+        }
+        .AllPick => {
+            let len = s.name.value.len
+            let change = ui.FieldChange { operation: .Select, selection: ui.FieldSelection { anchor: 0, caret: len } }
+            let _ = s.name.apply_change(change)
+        }
+        .PanelAt { x, y } => {
+            let (cx, cy) = guikit.clamp_to_window(x - 180.0, y + 6.0, 248.0, 180.0)
+            s.panel_x = cx
+            s.panel_y = cy
+            s.panel_open = true
+            cmds.focus(ui.key("rootstack").child("paneloverlay").child("frame").child("mid").child("panel").child("pickbtn"))
+        }
+        .PanelPick => {
+            s.panel_open = false
+            s.status = "Picked from the floating panel"
+        }
+        .PanelClose => { s.panel_open = false }
+        .ExportPdf => {
+            let bytes = guikit.render_pdf_lines(sample_lines(s.name.value.clone()))
+            try { std.sys.Fs.write("example.pdf", bytes)? } catch { _ => { s.status = "Could not write example.pdf"; return } }
+            s.status = "Wrote example.pdf"
+        }
+        .PrintLines => {
+            s.status = guikit.print_lines_pdf(sample_lines(s.name.value.clone()))
+        }
+    }
+}
+
+fn sample_lines(name: str) -> Vec<guikit.PdfLine> {
+    let lines: Vec<guikit.PdfLine> = Vec.new()
+    lines.push(guikit.PdfLine { text: "GUI Kit Example", bold: true, size: 20 })
+    lines.push(guikit.PdfLine { text: "", size: 11 })
+    lines.push(guikit.PdfLine { text: "Name field: ${name}", size: 11 })
+    lines.push(guikit.PdfLine { text: "Rendered by guikit.render_pdf_lines", size: 11 })
+    lines
+}
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let pal = guikit.palette(s.dark)
+    let th = pal.tokens
+    let t = pal.theme
+    let root_st = v.style(ui.Style {
+        bg: .Some(t.bg)
+        pad: ui.Insets { left: 14.0, top: 38.0, right: 14.0, bottom: 14.0 }
+    })
+    let title_st = v.style(ui.Style { font: ui.Font.sized(20.0, ui.FACE_SEMIBOLD), color: .Some(t.text) })
+    let muted_st = v.style(ui.Style { color: .Some(t.muted), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+    let plain_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_REGULAR), color: .Some(t.text) })
+    let card_st = v.style(ui.Style {
+        bg: .Some(t.surface)
+        radius: 10.0
+        border_w: 1.0
+        border: .Some(t.border)
+        pad: ui.Insets.all(12.0)
+        clip_children: true
+    })
+    let item_st = v.style(ui.Style {
+        radius: 6.0
+        bg: .Some(t.surface)
+        hover_bg: .Some(t.border)
+        pad: ui.Insets.xy(10.0, 4.0)
+        font: ui.Font.aligned(13.0, ui.FACE_REGULAR, .Left)
+        color: .Some(t.text)
+    })
+    let prim_st = v.style(ui.Style {
+        bg: .Some(t.accent)
+        radius: 6.0
+        pad: ui.Insets.xy(8.0, 4.0)
+        font: ui.Font.aligned(11.5, ui.FACE_MEDIUM, .Center)
+        color: .Some(ui.Color.srgb(255u8, 255u8, 255u8, 1.0))
+    })
+    let ovl = guikit.overlay_styles(mut v)
+    v.stack("rootstack", ui.Box { h: .Fill }) { mut v =>
+        v.col("root", ui.Box { h: .Fill, gap: 10.0, style: root_st }) { mut v =>
+            v.key(ui.KeyIn.Escape, ui.Mods {}, .QuitApp)
+            v.text("title", "GUI Kit Example", title_st)
+            v.text("sub", "Theme follows your system light/dark setting.", muted_st)
+            ui.kit.field(mut v, "name", "Your name", guikit.shaped_field(mut v, s.name), th, { move c => .EditName(move c) })
+            guikit.field_clicks(mut v, s.name.value, 296.0, { at => .WordPick(at) }, { _ => .AllPick })
+            v.row("btns", ui.Box { gap: 8.0 }) { mut v =>
+                ui.kit.button(mut v, "panelbtn", "Open floating panel", ui.kit.ButtonStyle { kind: .Secondary, size: .Sm }, th, .PanelClose)
+                v.on_input({ move ev =>
+                    let wx = ev.rect.x + ev.x
+                    let wy = ev.rect.y + ev.y
+                    let is_left_down = match ev.kind {
+                        ui.InputKind.Down { button: .Left, .. } => true,
+                        _ => false,
+                    }
+                    if is_left_down { .Send(Msg.PanelAt { x: wx, y: wy }) } else { .Pass }
+                })
+                v.button_box("exportbtn", "Export PDF", .Hug, .Fixed(26.0), prim_st, .ExportPdf)
+                ui.kit.button(mut v, "printbtn", "Print...", ui.kit.ButtonStyle { kind: .Secondary, size: .Sm }, th, .PrintLines)
+            }
+            v.text("hint", "Double-click the name field for a word, triple-click for all text.", muted_st)
+            v.text("status", s.status, muted_st)
+        }
+        if s.panel_open {
+            guikit.floating_panel(mut v, "paneloverlay", "panel", s.panel_x, s.panel_y, 248.0, ovl, card_st, .PanelClose, { mut v =>
+                v.text("paneltitle", "Floating panel", plain_st)
+                v.button_box("pickbtn", "Pick this option", .Fill, .Fixed(28.0), item_st, .PanelPick)
+            })
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host, guikit.NativeSys } {
+        let _ = guikit.NativeSys.install_icon("G")
+        let _ = guikit.NativeSys.install_menu()
+        let initial = initial_state()
+        ui.app.run("GUI Kit Example", 760.0, 520.0, initial, { s, mut v =>
+            let _ = guikit.NativeSys.install_menu()
+            draw(s, mut v)
+        }, { mut s, move msg, mut cmds =>
+            handle_msg(mut s, move msg, mut cmds)
+        })
+    }
+}

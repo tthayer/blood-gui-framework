@@ -1,0 +1,30 @@
+namespace guikit
+
+/// macOS native integrations backed by mac/guikit_mac.m (adapt the File
+/// menu items/chords there to your app). All calls are main-thread only
+/// and safe to repeat: install functions are idempotent and return 0
+/// until NSApp exists. Provide this service at the program root next to
+/// ui.WindowHost / std.sys.Host.
+pub extern service NativeSys {
+    fn install_menu() -> i32 = "guikit_install_menu"
+    fn install_icon(label: [u8]) -> i32 = "guikit_install_icon"
+    fn system_dark() -> i32 = "guikit_system_dark"
+    fn window_size(mut w: f64, mut h: f64) -> i32 = "guikit_window_size"
+    fn last_right_click(mut x: f64, mut y: f64) -> i32 = "guikit_last_right_click"
+}
+
+/// Clamps a desired floating-panel top-left (window coords, origin
+/// top-left, points) so a panel of the given size stays on screen,
+/// flipping above the anchor when it would overflow the bottom.
+pub fn clamp_to_window(x: f32, y: f32, panel_w: f32, panel_h: f32) -> (f32, f32) needs { NativeSys } {
+    let ww: f64 = 0.0
+    let wh: f64 = 0.0
+    if NativeSys.window_size(mut ww, mut wh) != 1 { return (x, y) }
+    let px = x.to_f64()
+    let py = y.to_f64()
+    if px + panel_w.to_f64() > ww { px = ww - panel_w.to_f64() }
+    if px < 0.0 { px = 0.0 }
+    if py + panel_h.to_f64() > wh { py = y.to_f64() - panel_h.to_f64() - 8.0 }
+    if py < 0.0 { py = 0.0 }
+    (px.to_f32(), py.to_f32())
+}

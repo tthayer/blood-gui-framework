@@ -1,0 +1,61 @@
+namespace guikit
+
+pub fn temp_pdf_path() -> str needs { std.sys.Env } {
+    match std.sys.Env.var("TMPDIR") {
+        .Some(v) => if v.ends_with("/") { "${v}guikit-print.pdf" } else { "${v}/guikit-print.pdf" },
+        .None => "/tmp/guikit-print.pdf",
+    }
+}
+
+/// Opens a PDF in Preview and sends it Cmd-P so the standard macOS print
+/// dialog appears. Sending the keystroke needs Accessibility permission
+/// for the app (System Settings > Privacy & Security > Accessibility);
+/// without it the PDF is left open in Preview and the returned status
+/// says to press Cmd-P. Preview's own `print` verb is deliberately not
+/// used: it spools straight to the default printer with no dialog.
+pub fn print_pdf_at(path: str) -> str needs { std.sys.Process } {
+    let esc = path.replace("\\", "\\\\").replace("\"", "\\\"").clone()
+    let open_script = "tell application \"Preview\"\nopen (POSIX file \"${esc}\")\nactivate\nend tell\n"
+    let open_cmd = std.sys.Command {
+        program: "osascript",
+        args: ["-e", open_script],
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 0,
+    }
+    try { std.sys.Process.run(open_cmd)? } catch { _ => return open_fallback(path) }
+    let key_script = "delay 2\ntell application \"System Events\" to keystroke \"p\" using command down\n"
+    let key_cmd = std.sys.Command {
+        program: "osascript",
+        args: ["-e", key_script],
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 0,
+    }
+    try { std.sys.Process.run(key_cmd)?; return "Opened the macOS print dialog in Preview" } catch { _ => {} }
+    "Opened in Preview - press Cmd-P to print (allow Accessibility for this app to open the dialog automatically)"
+}
+
+fn open_fallback(path: str) -> str needs { std.sys.Process } {
+    let opener = std.sys.Command {
+        program: "open",
+        args: [path.clone()],
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 0,
+    }
+    try { std.sys.Process.run(opener)?; return "Opened the PDF in Preview - press Cmd-P to print" } catch { _ => {} }
+    "Could not print: Preview is not available"
+}
+
+/// Renders lines to a temporary PDF and sends it to the macOS print
+/// dialog. Returns a human-readable status.
+pub fn print_lines_pdf(move lines: Vec<PdfLine>) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let path = temp_pdf_path()
+    let bytes = render_pdf_lines(move lines)
+    try { std.sys.Fs.write(path.clone(), bytes)? } catch { _ => return "Could not write temporary PDF for printing" }
+    print_pdf_at(path)
+}

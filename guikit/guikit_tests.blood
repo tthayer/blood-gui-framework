@@ -1,0 +1,78 @@
+namespace guikit
+
+test "palettes differ per mode and carry legible text colors" {
+    let dark = palette(true)
+    let light = palette(false)
+    assert dark.tokens is .Dark
+    assert light.tokens is .Light
+    assert dark.theme.text != light.theme.text
+    assert dark.overdue != light.overdue
+    assert dark.flag != light.flag
+}
+
+test "run_at maps x positions to run starts" {
+    let runs = [
+        ClickRun { lo: 0, hi: 5, x0: 0.0, x1: 30.0 },
+        ClickRun { lo: 5, hi: 6, x0: 30.0, x1: 35.0 },
+        ClickRun { lo: 6, hi: 11, x0: 35.0, x1: 65.0 },
+    ]
+    assert run_at(runs, -3.0) == 0
+    assert run_at(runs, 10.0) == 0
+    assert run_at(runs, 32.0) == 5
+    assert run_at(runs, 60.0) == 6
+    assert run_at(runs, 1000.0) == 6
+}
+
+test "truncate_str limits by characters" {
+    assert truncate_str("hello world", 20) == "hello world"
+    assert truncate_str("hello world", 5) == "hello…"
+    assert truncate_str("", 5) == ""
+}
+
+fn click_change(at: u64, ns: u64) -> ui.FieldChange {
+    ui.FieldChange {
+        operation: .Select,
+        selection: ui.FieldSelection { anchor: at, caret: at },
+        time_ns: ns,
+    }
+}
+
+test "click cycle selects caret, word, then whole field" {
+    let c = Clicks {}
+    let value = "hello brave world"
+    let r1 = c.adjust(0, value, move click_change(8, 1_000_000_000))
+    assert r1.selection.anchor == 8 && r1.selection.caret == 8
+    let r2 = c.adjust(0, value, move click_change(8, 1_200_000_000))
+    assert r2.selection.anchor == 6 && r2.selection.caret == 11
+    let r3 = c.adjust(0, value, move click_change(8, 1_400_000_000))
+    assert r3.selection.anchor == 0 && r3.selection.caret == 17
+}
+
+test "pdf lines render parses back and extracts text" {
+    let lines: Vec<PdfLine> = Vec.new()
+    lines.push(PdfLine { text: "Framework Test", bold: true, size: 20 })
+    lines.push(PdfLine { text: "", size: 11 })
+    lines.push(PdfLine { text: "Rendered by render_pdf_lines", size: 11 })
+    for i in 0..80u64 {
+        lines.push(PdfLine { text: "Row ${i}", size: 11 })
+    }
+    let bytes = render_pdf_lines(move lines)
+    assert bytes.len() > 500
+    assert bytes[0] == 37 && bytes[1] == 80 && bytes[2] == 68 && bytes[3] == 70
+    let pdoc = pdf.parse_doc(bytes)?
+    let pages = pdf.collect_pages(bytes, mut pdoc)?
+    assert pages.len() >= 2
+    let text = std.bytes.Bytes.new()
+    pdf.extract_all_text(bytes, mut pdoc, pages.view_of(), mut text)?
+    let s = text.to_str()?
+    assert s.contains("Framework Test")
+    assert s.contains("Rendered by render_pdf_lines")
+    assert s.contains("Row 79")
+}
+
+test "clamp_to_window is a no-op without a window" {
+    provide { NativeSys } {
+        let (x, y) = clamp_to_window(-50.0, -20.0, 248.0, 180.0)
+        assert x == -50.0 && y == -20.0
+    }
+}

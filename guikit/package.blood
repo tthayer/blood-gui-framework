@@ -1,0 +1,18 @@
+Package {
+    name: "guikit"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "pdf", source: .Blood }
+        Dep { name: "color", source: .Blood }
+    ]
+    ffi: Ffi {
+        symbols: ["guikit_install_menu", "guikit_last_right_click", "guikit_system_dark", "guikit_window_size", "guikit_install_icon"]
+        macos: Link {
+            c_sources: ["mac/guikit_mac.m"]
+            c_flags: ["-std=c11", "-fobjc-arc"]
+            frameworks: ["AppKit", "Foundation", "CoreGraphics"]
+        }
+    }
+}

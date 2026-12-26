@@ -1,0 +1,10 @@
+Package {
+    name: "guiexample"
+    version: "0.1.0"
+    entry: "guiexample.main"
+    deps: [
+        Dep { name: "guikit", allow_ffi: true }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+    ]
+}
