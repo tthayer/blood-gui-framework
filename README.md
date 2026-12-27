@@ -185,6 +185,16 @@ gaps; adapt the File-menu template in that file to your app:
   works as usual) followed by a ⌘⌥R chord. Handle ⌘⌥R in Blood to open
   your context panel for the (newly selected) row under the cursor;
   read the flipped point from `last_right_click` for panel placement.
+- **TCC-protected folders** (`~/Documents`, `~/Desktop`, `~/Downloads`):
+  an unsigned, rebuilt binary gets writes denied there even when
+  launched from a granted terminal, and a save panel alone does not
+  confer lasting access. Call `NativeSys.access_path(picked)` after a
+  panel pick (starts security-scoped access, idempotent per path) and
+  retry the write; for unsandboxed binaries the durable fix is a
+  TCC grant (System Settings → Privacy & Security → Files and
+  Folders / Full Disk Access for the launching terminal or binary).
+  Established documents should overwrite directly: try the write,
+  then access+retry, and only then fall back to a dialog.
 - **Printing**: `print_pdf_at` opens the PDF in Preview and sends
   ⌘P via AppleScript `keystroke`, which needs Accessibility
   permission for your app; without it, the PDF is left open in

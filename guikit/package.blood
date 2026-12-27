@@ -8,7 +8,7 @@ Package {
         Dep { name: "color", source: .Blood }
     ]
     ffi: Ffi {
-        symbols: ["guikit_install_menu", "guikit_last_right_click", "guikit_system_dark", "guikit_window_size", "guikit_install_icon"]
+        symbols: ["guikit_install_menu", "guikit_last_right_click", "guikit_system_dark", "guikit_window_size", "guikit_install_icon", "guikit_access_path"]
         macos: Link {
             c_sources: ["mac/guikit_mac.m"]
             c_flags: ["-std=c11", "-fobjc-arc"]
