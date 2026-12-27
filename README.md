@@ -232,6 +232,10 @@ on callbacks): cache "today" into State on launch and refresh it in
   `blood build -o app entry.main` for binaries. Cache: first checks
   of a fresh tree can take ~2 minutes (ui compilation).
 
+## License
+
+MIT — see `LICENSE`.
+
 ## Known limitations
 
 - Single window only (`ui.app.run`); multi-window needs the lower-level
