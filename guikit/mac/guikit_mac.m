@@ -128,6 +128,30 @@ int guikit_window_size(double *w, double *h) {
     return 1;
 }
 
+// Starts security-scoped access for a panel-chosen URL (idempotent per
+// path, held for the process lifetime). Returns 1 when access was
+// started (or already held), 0 when the path is not security-scoped
+// (unsandboxed processes rely on TCC grants instead; callers should
+// still attempt the read/write after calling this).
+static NSMutableSet *g_guikit_accessed_paths = nil;
+
+int guikit_access_path(const char *path_bytes, size_t path_len) {
+    if (path_bytes == NULL || path_len == 0) return 0;
+    NSString *path = [[NSString alloc] initWithBytes:path_bytes length:path_len encoding:NSUTF8StringEncoding];
+    if (path == nil) return 0;
+    @synchronized (g_guikit_accessed_paths) {
+        if (g_guikit_accessed_paths == nil) g_guikit_accessed_paths = [[NSMutableSet alloc] init];
+        if ([g_guikit_accessed_paths containsObject:path]) return 1;
+    }
+    NSURL *url = [NSURL fileURLWithPath:path];
+    if (url == nil) return 0;
+    if (![url startAccessingSecurityScopedResource]) return 0;
+    @synchronized (g_guikit_accessed_paths) {
+        [g_guikit_accessed_paths addObject:path];
+    }
+    return 1;
+}
+
 int guikit_system_dark(void) {
     NSAppearance *appearance = [NSApp effectiveAppearance];
     if (appearance == nil) return 0;

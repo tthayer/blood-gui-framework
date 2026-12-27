@@ -9,6 +9,7 @@ pub extern service NativeSys {
     fn install_menu() -> i32 = "guikit_install_menu"
     fn install_icon(label: [u8]) -> i32 = "guikit_install_icon"
     fn system_dark() -> i32 = "guikit_system_dark"
+    fn access_path(path: [u8]) -> i32 = "guikit_access_path"
     fn window_size(mut w: f64, mut h: f64) -> i32 = "guikit_window_size"
     fn last_right_click(mut x: f64, mut y: f64) -> i32 = "guikit_last_right_click"
 }
