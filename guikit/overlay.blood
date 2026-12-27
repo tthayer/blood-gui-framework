@@ -1,5 +1,32 @@
 namespace guikit
 
+/// Fixed width/height of a disclosure slot in outline/sidebar rows.
+/// Parents and childless rows must occupy the *same* slot width or
+/// their titles misalign: hug-width kit buttons size to glyph+padding
+/// while spacers are exact. Use disclosure_button/disclosure_spacer
+/// (both DISCLOSURE_SLOT wide) for every row.
+pub const DISCLOSURE_SLOT: f32 = 26.0
+
+/// Transparent centered disclosure-triangle style for the slot above.
+pub fn disclosure_style<Msg>(mut v: ui.View<Msg>, ink: ui.Color) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Center)
+        color: .Some(ink)
+    })
+}
+
+/// Disclosure triangle button in a fixed DISCLOSURE_SLOT square.
+pub fn disclosure_button<Msg>(mut v: ui.View<Msg>, key: str, expanded: bool, style: ui.StyleId, move msg: Msg) {
+    let label = if expanded { "▾" } else { "▸" }
+    v.button_box(key, label, .Fixed(DISCLOSURE_SLOT), .Fixed(DISCLOSURE_SLOT), style, move msg)
+}
+
+/// Empty disclosure slot (childless row), same size as disclosure_button.
+pub fn disclosure_spacer<Msg>(mut v: ui.View<Msg>, key: str) {
+    v.spacer(key, .Fixed(DISCLOSURE_SLOT), .Fixed(DISCLOSURE_SLOT))
+}
+
 /// Styles for floating overlays: (overlay stack, transparent backdrop).
 /// Create once per draw and pass to floating_panel.
 pub fn overlay_styles<Msg>(mut v: ui.View<Msg>) -> (ui.StyleId, ui.StyleId) {

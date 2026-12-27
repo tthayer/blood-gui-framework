@@ -127,6 +127,11 @@ root `v.key(Tab, ...)` preempts focus traversal; guard it with an
 
 - `ui.Box` defaults to `w: .Fill`. A container you expect to hug its
   children (tab chips, popovers) must say `w: .Hug` explicitly.
+- Disclosure triangles in outline/sidebar rows: parents (button) and
+  childless rows (spacer) must occupy the same fixed slot width or
+  titles misalign. Use `guikit.disclosure_button` /
+  `guikit.disclosure_spacer` (`DISCLOSURE_SLOT` wide), never a
+  hug-width kit button next to a fixed spacer.
 - The macOS traffic lights overlay the top-left of the content area.
   Give the root a top inset (`pad.top ≈ 38`) so the toolbar row
   doesn't sit under them.
