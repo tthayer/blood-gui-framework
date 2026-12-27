@@ -5,7 +5,8 @@ A reusable framework for writing GUI applications with the
 `pkg/ui.app`), distilled from building a production outline-style GUI
 application (multi-document tabs, perspectives, inspector editing,
 native menus, theming, and printing).
-It captures the patterns that work, the engine quirks that bite, and the
+It captures the patterns that work, the engine quirks that are easy to
+miss, and the
 small native macOS shims needed for things the framework doesn't expose
 (native menu bar, app icon, system theme, right-click events).
 
@@ -96,7 +97,7 @@ letters = jump-to-field via `Cmds.focus`) work, but it also means a
 root `v.key(Tab, ...)` preempts focus traversal; guard it with an
 "editing" flag cleared on row selection.
 
-## Text fields: three hard-won fixes
+## Text fields: three non-obvious fixes
 
 1. **Shaped fields (`guikit.shaped_field`).** Caller-owned
    `ui.TextField`s are never shaped by the `ui.app` runner, so the
@@ -123,7 +124,7 @@ root `v.key(Tab, ...)` preempts focus traversal; guard it with an
    window's button face — set `bg` explicitly on menu rows, cells,
    and circles too.
 
-## Layout rules that bite
+## Layout rules that are easy to get wrong
 
 - `ui.Box` defaults to `w: .Fill`. A container you expect to hug its
   children (tab chips, popovers) must say `w: .Hug` explicitly.
