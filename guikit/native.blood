@@ -11,12 +11,24 @@ pub extern service NativeSys {
     fn system_dark() -> i32 = "guikit_system_dark"
     fn access_path(path: [u8]) -> i32 = "guikit_access_path"
     fn window_size(mut w: f64, mut h: f64) -> i32 = "guikit_window_size"
+    fn executable_dir_into(mut out: [u8]) -> i32 = "guikit_executable_dir"
     fn last_right_click(mut x: f64, mut y: f64) -> i32 = "guikit_last_right_click"
 }
 
 /// Clamps a desired floating-panel top-left (window coords, origin
 /// top-left, points) so a panel of the given size stays on screen,
 /// flipping above the anchor when it would overflow the bottom.
+/// Directory containing the running executable ("" on failure).
+/// Use it to resolve resources relative to the app — e.g. documents
+/// passed as relative argv paths, whose CWD is `/` when launched from
+/// a bundle via LaunchServices.
+pub fn executable_dir() -> str needs { NativeSys } {
+    let buf: Vec<u8> = Vec.filled(4096, 0)
+    let n = NativeSys.executable_dir_into(mut buf.view_of_mut())
+    if n <= 0 { return "" }
+    buf.slice(0, n.to_u64()).to_str() catch { _ => "" }
+}
+
 pub fn clamp_to_window(x: f32, y: f32, panel_w: f32, panel_h: f32) -> (f32, f32) needs { NativeSys } {
     let ww: f64 = 0.0
     let wh: f64 = 0.0
