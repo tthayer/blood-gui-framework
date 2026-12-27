@@ -97,6 +97,23 @@ letters = jump-to-field via `Cmds.focus`) work, but it also means a
 root `v.key(Tab, ...)` preempts focus traversal; guard it with an
 "editing" flag cleared on row selection.
 
+## Writing user-facing text
+
+Never use superfluous language in any text output — labels, hints,
+status messages, errors, empty states, or documentation prose:
+
+- Say what happened and, if action is needed, the next step. Nothing else.
+- No filler, apologies, or marketing words ("just", "simply", "easily",
+  "sorry", "please note", "successfully" when the status already says it).
+- Errors name the operation, the target, and the cause or remedy:
+  `Could not save to /path/file.json`, not
+  `Sorry, we were unable to save your file at this time.`
+- Hints state the control or key and its effect in one clause:
+  `Tab/⇧Tab indent/outdent`, not
+  `You can press Tab to indent the selected item.`
+- Status messages are transient facts: `Saved <path>`, `Autosaved`,
+  `Open cancelled`. Don't repeat them in two places.
+
 ## Text fields: three non-obvious fixes
 
 1. **Shaped fields (`guikit.shaped_field`).** Caller-owned
