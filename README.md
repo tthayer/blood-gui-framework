@@ -56,7 +56,7 @@ deps: [
 // services (Fs for temp files, Env for TMPDIR, Process for Preview);
 // omit caps only if you do not use print.blood. For a published
 // release, depend by git tag instead:
-//   Dep { name: "guikit", source: .Git { url: "https://github.com/tthayer/blood-gui-framework.git", tag: "v0.1.0", path: "guikit" }, allow_ffi: true, caps: [...] }
+//   Dep { name: "guikit", source: .Git { url: "https://github.com/tthayer/blood-gui-framework.git", tag: "v0.2.2", path: "guikit" }, allow_ffi: true, caps: [...] }
 ```
 
 ## The app skeleton
