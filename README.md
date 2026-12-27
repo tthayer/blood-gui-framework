@@ -170,7 +170,10 @@ gaps; adapt the File-menu template in that file to your app:
   synthetic key events, reusing your `View.key` handlers. Items
   carry no key equivalents (AppKit would intercept the chord and
   re-trigger the action in a loop). Call it pre-run and on the first
-  messages — it is idempotent and waits for `NSApp.mainMenu`.
+  messages — it is idempotent and waits for `NSApp.mainMenu`. The same
+  applies to `install_icon`: a pre-run call returns 0 because `NSApp`
+  does not exist yet, so retry both from the draw closure (or first
+  message handler) until they stick.
 - **App icon**: `install_icon(label)` draws a rounded tile with the
   given label and calls `setApplicationIconImage`.
 - **System theme**: `system_dark()` reads

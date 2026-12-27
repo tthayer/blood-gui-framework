@@ -162,6 +162,7 @@ pub fn main() -> u8 {
         let initial = initial_state()
         ui.app.run("GUI Kit Example", 760.0, 520.0, initial, { s, mut v =>
             let _ = guikit.NativeSys.install_menu()
+            let _ = guikit.NativeSys.install_icon("G")
             draw(s, mut v)
         }, { mut s, move msg, mut cmds =>
             handle_msg(mut s, move msg, mut cmds)
