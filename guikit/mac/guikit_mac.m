@@ -7,6 +7,8 @@
 #import <AppKit/AppKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <objc/runtime.h>
+#import <mach-o/dyld.h>
+#import <string.h>
 
 static BOOL g_installed = NO;
 static BOOL g_right_installed = NO;
@@ -150,6 +152,25 @@ int guikit_access_path(const char *path_bytes, size_t path_len) {
         [g_guikit_accessed_paths addObject:path];
     }
     return 1;
+}
+
+// Writes the executable's directory (no trailing slash) into `out`
+// (capacity `cap`), returning the byte length written, or 0 on error.
+// Useful for resolving bundle-relative resources when launched via
+// LaunchServices (where the process CWD is `/`).
+int guikit_executable_dir(char *out, size_t cap) {
+    if (out == NULL || cap == 0) return 0;
+    char tmp[4096];
+    uint32_t size = sizeof(tmp);
+    if (_NSGetExecutablePath(tmp, &size) != 0) return 0;
+    size_t len = strlen(tmp);
+    size_t last_slash = len;
+    while (last_slash > 0 && tmp[last_slash - 1] != '/') last_slash--;
+    size_t dirlen = last_slash > 0 ? last_slash - 1 : 0;
+    if (dirlen == 0 && len > 0 && tmp[0] == '/') dirlen = 1;
+    size_t n = dirlen < cap ? dirlen : cap;
+    memcpy(out, tmp, n);
+    return (int)n;
 }
 
 int guikit_system_dark(void) {

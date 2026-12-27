@@ -56,7 +56,7 @@ deps: [
 // services (Fs for temp files, Env for TMPDIR, Process for Preview);
 // omit caps only if you do not use print.blood. For a published
 // release, depend by git tag instead:
-//   Dep { name: "guikit", source: .Git { url: "https://github.com/tthayer/blood-gui-framework.git", tag: "v0.2.2", path: "guikit" }, allow_ffi: true, caps: [...] }
+//   Dep { name: "guikit", source: .Git { url: "https://github.com/tthayer/blood-gui-framework.git", tag: "v0.2.5", path: "guikit" }, allow_ffi: true, caps: [...] }
 ```
 
 ## The app skeleton
@@ -180,6 +180,11 @@ gaps; adapt the File-menu template in that file to your app:
   `NSApp.effectiveAppearance`. Refresh it on every message so the app
   follows system switches live. The window chrome stays dark —
   `ui.app.run` only opens dark-standard windows.
+- **Executable directory**: `guikit.executable_dir()` returns the
+  running executable's directory. Bundle-launched apps run with CWD
+  `/`, so resolve relative argv/resource paths against it (for a
+  bundle at `MyApp.app/Contents/MacOS/exe`, the project dir is three
+  levels up from the executable directory).
 - **Right-click**: the shim overrides `UiMetalView.rightMouseDown:`
   to synthesize a left click at the same spot (engine hit-test/selection
   works as usual) followed by a ⌘⌥R chord. Handle ⌘⌥R in Blood to open
